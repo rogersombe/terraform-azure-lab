@@ -90,9 +90,10 @@ The Terraform configuration defines two role assignments, both scoped to the Key
 **Propagation consideration:** Azure RBAC role assignments are subject to asynchronous propagation. The Terraform configuration uses `depends_on` to ensure the deploying principal's role assignment is created before the encryption key resource. This establishes deployment ordering, although it does not guarantee that RBAC propagation has completed before the subsequent operation.
 
 ### Customer-Managed Encryption
-* **Azure Key Vault (Premium / HSM)** with purge protection and soft-delete.
-* **RSA-HSM encryption key** with a set expiration date, encrypting storage via Customer-Managed Key (CMK).
-* The storage identity holds wrap/unwrap rights on that key and nothing else — least privilege, expressed as a role, not a hand-curated permission list.
+
+* **Azure Key Vault (Premium SKU)** with purge protection and soft-delete enabled.
+* **RSA-HSM encryption key** with a configured expiry date, used as the customer-managed key (CMK) for Azure Storage encryption.
+* The Storage account's system-assigned managed identity is assigned the `Key Vault Crypto Service Encryption User` role at Key Vault scope, enabling the cryptographic operations required for CMK integration.
 
 ### Zero-Trust Networking — and where the boundary actually sits
 * **Storage account:** public network access fully disabled. Data plane reachable only via **Private Endpoint** (`10.0.3.x`).
