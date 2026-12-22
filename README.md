@@ -63,6 +63,7 @@ Detailed diagrams are maintained in [`/docs`](./docs/). Each provides a differen
 
 | Diagram | Question |
 |---|---|
+| [Integrated Architecture Overview](./docs/architecture-overview.svg) | How do identity, authorisation, encryption and network boundaries fit together? |
 | [Infrastructure](./docs/infrastructure.svg) | What Azure resources are defined? |
 | [Identity Flow](./docs/identity-flow.svg) | How are identities and permissions connected? |
 | [Network Security](./docs/zero-trust.svg) | Where are the configured network boundaries and access paths? |
@@ -73,10 +74,8 @@ The diagrams are derived from the Terraform source. They describe configured res
 To regenerate a diagram after changing its Graphviz source:
 
 ```powershell
-dot -Tsvg .\docs\<name>.dot -o .\docs\<name>.svg
+dot -Tsvg .\docs\&lt;name&gt;.dot -o .\docs\&lt;name&gt;.svg
 ```
-
----
 
 ## What the Terraform Configuration Defines
 
@@ -246,23 +245,24 @@ Review the Terraform plan before applying changes.
 
 ## Repository Structure
 
-```text
 .
 ├── docs/
-│   ├── infrastructure.dot   # Azure resource graph (Graphviz source)
-│   ├── infrastructure.svg   # Azure resource graph (rendered)
-│   ├── identity-flow.dot    # Identity and authorisation flow (source)
-│   ├── identity-flow.svg    # Identity and authorisation flow (rendered)
-│   ├── zero-trust.dot       # Network boundaries (source)
-│   ├── zero-trust.svg       # Network boundaries (rendered)
-│   ├── dependency.dot       # Terraform resource dependencies (source)
-│   └── dependency.svg       # Terraform resource dependencies (rendered)
-├── main.tf                 # Azure resource and security configuration
-├── providers.tf            # AzureRM provider and Entra identity data source
-├── variables.tf            # Input variable declarations
-├── outputs.tf              # Exported resource metadata
-├── .gitignore              # Excludes Terraform state, variables and secrets
-└── README.md               # Project documentation
+│   ├── architecture-overview.dot # Integrated architecture (Graphviz source)
+│   ├── architecture-overview.svg # Integrated architecture (rendered)
+│   ├── infrastructure.dot       # Azure resource graph (source)
+│   ├── infrastructure.svg       # Azure resource graph (rendered)
+│   ├── identity-flow.dot        # Identity and authorisation flow (source)
+│   ├── identity-flow.svg        # Identity and authorisation flow (rendered)
+│   ├── zero-trust.dot            # Network boundaries (source)
+│   ├── zero-trust.svg            # Network boundaries (rendered)
+│   ├── dependency.dot            # Terraform dependencies (source)
+│   └── dependency.svg            # Terraform dependencies (rendered)
+├── main.tf                      # Azure resource and security configuration
+├── providers.tf                 # AzureRM provider and Entra identity data source
+├── variables.tf                 # Input variable declarations
+├── outputs.tf                   # Exported resource metadata
+├── .gitignore                   # Excludes Terraform state, variables and secrets
+└── README.md                    # Project documentation
 ```
 
 ---

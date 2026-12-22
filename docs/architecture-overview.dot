@@ -1,0 +1,71 @@
+digraph ArchitectureOverview {
+  graph [
+    label="HARDENED IDENTITY-FIRST AZURE BASELINE\nIntegrated architecture overview | Derived from Terraform configuration",
+    labelloc=t, fontname="Helvetica", fontsize=18, fontcolor="#f0f6fc",
+    bgcolor="#0d1117", pad=0.35, nodesep=0.55, ranksep=0.65,
+    rankdir=TB, splines=ortho, compound=true, newrank=true
+  ];
+  node [fontname="Helvetica", fontsize=10, style="filled,rounded", shape=box, margin="0.20,0.12"];
+  edge [fontname="Helvetica", fontsize=9, color="#8b949e", fontcolor="#c9d1d9", arrowsize=0.75];
+
+  subgraph cluster_identity {
+    label="1. IDENTITY — WHO IS ACTING?"; style=filled; fillcolor="#161b22"; color="#388bfd"; fontcolor="#79c0ff"; fontsize=12;
+    mi [label="Storage Account\nSystem-assigned managed identity\nAzure-managed workload identity; no client secret required", fillcolor="#1f6feb", fontcolor="white", color="#79c0ff"];
+    deployer [label="Deploying principal\nTerraform / Azure CLI identity", fillcolor="#9e6a03", fontcolor="white", color="#d29922"];
+    {rank=same; mi; deployer;}
+  }
+
+  subgraph cluster_auth {
+    label="2. AUTHORISATION — WHAT MAY EACH IDENTITY DO?"; style=filled; fillcolor="#161b22"; color="#8957e5"; fontcolor="#d2a8ff"; fontsize=12;
+    mi_role [label="Key Vault Crypto Service Encryption User\nAssigned to Storage managed identity\nScope: Key Vault", fillcolor="#553098", fontcolor="white", color="#8957e5"];
+    deploy_role [label="Key Vault Crypto Officer\nAssigned to deploying principal\nScope: Key Vault", fillcolor="#9e6a03", fontcolor="white", color="#d29922"];
+    {rank=same; mi_role; deploy_role;}
+  }
+
+  subgraph cluster_crypto {
+    label="3. KEY MANAGEMENT & ENCRYPTION — CONFIGURED RELATIONSHIPS"; style=filled; fillcolor="#161b22"; color="#3fb950"; fontcolor="#56d364"; fontsize=12;
+    kv [label="Azure Key Vault\nPremium | Azure RBAC enabled\nSoft delete | Purge protection", fillcolor="#553098", fontcolor="white", color="#8957e5"];
+    key [label="Storage encryption key\nRSA-HSM | 2048-bit\nConfigured expiry: 30 Dec 2027", fillcolor="#6e40c9", fontcolor="white", color="#8957e5"];
+    cmk [label="Customer-managed key association\nTerraform: azurerm_storage_account_customer_managed_key\nStorage account ↔ Key Vault key", fillcolor="#1a7f37", fontcolor="white", color="#3fb950"];
+    storage [label="Azure Storage Account\nGRS | HTTPS only | TLS 1.2 minimum\nShared Key disabled\nPublic network access disabled\nCMK association configured", fillcolor="#1f6feb", fontcolor="white", color="#79c0ff"];
+    {rank=same; key; cmk;}
+  }
+
+  subgraph cluster_network {
+    label="4. NETWORK — TWO DIFFERENT ACCESS MODELS"; style=filled; fillcolor="#161b22"; color="#388bfd"; fontcolor="#79c0ff"; fontsize=12;
+    subgraph cluster_kvnet {
+      label="KEY VAULT"; style="rounded,filled"; fillcolor="#20172f"; color="#8957e5"; fontcolor="#d2a8ff";
+      workstation [label="Deployment workstation", fillcolor="#9e6a03", fontcolor="white", color="#d29922"];
+      kv_public [label="Public endpoint ENABLED\nDefault-deny firewall\nDeployment IP allowlisted\nAzureServices bypass configured", fillcolor="#6e40c9", fontcolor="white", color="#8957e5"];
+      kv_pe [label="Key Vault private endpoint\nProvisioned in endpoint subnet", fillcolor="#1a7f37", fontcolor="white", color="#3fb950"];
+      workstation -> kv_public [label="public endpoint access", color="#d29922"];
+      kv_public -> kv [label="Key Vault data-plane path", color="#8957e5"];
+      kv_pe -> kv [label="private endpoint provisioned\n(connectivity not validated)", style=dashed, color="#3fb950"];
+    }
+    subgraph cluster_storagenet {
+      label="STORAGE"; style="rounded,filled"; fillcolor="#10251d"; color="#3fb950"; fontcolor="#56d364";
+      storage_pe [label="Storage Blob private endpoint\nProvisioned in endpoint subnet", fillcolor="#1a7f37", fontcolor="white", color="#3fb950"];
+      storage_net [label="Public network access DISABLED\nBlob private endpoint configured", fillcolor="#1f6feb", fontcolor="white", color="#79c0ff"];
+      storage_pe -> storage_net [label="private endpoint provisioned\n(connectivity not validated)", style=dashed, color="#3fb950"];
+    }
+    vnet [label="Virtual network: rogers-vnet\n10.0.0.0/16", fillcolor="#0d419d", fontcolor="white", color="#388bfd"];
+    subnet [label="Endpoint subnet: snet-endpoints\n10.0.3.0/24", fillcolor="#0d419d", fontcolor="white", color="#388bfd"];
+    nsg [label="NSG associated with subnet\nInbound TCP from 10.0.0.0/16\nAny destination port", fillcolor="#9e6a03", fontcolor="white", color="#d29922"];
+    vnet -> subnet [label="contains", color="#388bfd"];
+    subnet -> kv_pe [label="hosts", color="#3fb950"];
+    subnet -> storage_pe [label="hosts", color="#3fb950"];
+    nsg -> subnet [label="associated", style=dashed, color="#d29922"];
+    {rank=same; workstation; vnet;}
+  }
+
+  mi -> mi_role [label="principal", color="#8957e5"];
+  deployer -> deploy_role [label="principal", color="#d29922"];
+  mi_role -> kv [label="vault-scoped role assignment", color="#8957e5"];
+  deploy_role -> kv [label="vault-scoped role assignment", color="#d29922"];
+  kv -> key [label="contains", color="#8957e5"];
+  key -> cmk [label="key reference", color="#3fb950"];
+  cmk -> storage [label="CMK association configured", color="#3fb950"];
+
+  limits [shape=note, label="VALIDATION BOUNDARIES\n• Private DNS zones and VNet links are not configured.\n• Private endpoint provisioning does not prove DNS resolution or connectivity.\n• NSG enforcement on private endpoint traffic requires validation.\n• Runtime CMK key operations have not been independently demonstrated.\n• Checkov 30/30 is static configuration analysis, not runtime proof.", fillcolor="#21262d", fontcolor="#c9d1d9", color="#8b949e"];
+  storage -> limits [style=dotted, arrowhead=none, color="#8b949e"];
+}
