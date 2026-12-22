@@ -72,19 +72,22 @@ Diagrams are derived from Terraform source and verified against `main.tf`. Re-re
 * **Microsoft Entra ID authentication** enabled for Azure Storage through the AzureRM provider (`storage_use_azuread = true`).
 * **Shared Key access disabled** (`shared_access_key_enabled = false`), removing account-key-based authentication to the Storage account.
 
-### RBAC Authorization Plane
-Key Vault authorization is delegated to **Azure RBAC**, not legacy Key Vault access policies (`rbac_authorization_enabled = true`).
+### Azure RBAC Authorisation
 
-This is a deliberate identity decision, not a refactor. Access policies are a bespoke, vault-local permission model. Azure RBAC is the *tenant-wide authorization plane* — the same role definitions, the same scope inheritance, PIM-eligible, and reviewable through Entra access reviews. Migrating the vault onto RBAC brings it under the same identity control plane as every other resource in the subscription.
+Key Vault authorisation is configured to use **Azure role-based access control (Azure RBAC)** rather than the legacy Key Vault access-policy model (`rbac_authorization_enabled = true`).
 
-Two role assignments, both scoped to the vault alone:
+This places Key Vault data-plane permissions within Azure's standard role-assignment model. Permissions are assigned through role definitions and scopes, following Azure's resource hierarchy.
 
-| Principal | Role | Why |
+The Terraform configuration defines two role assignments, both scoped to the Key Vault:
+
+| Principal | Role | Purpose |
 |---|---|---|
-| Deploying principal | `Key Vault Crypto Officer` | Create and rotate the encryption key. Data plane. |
-| Storage account's managed identity | `Key Vault Crypto Service Encryption User` | Wrap/unwrap only. It cannot read, create, or delete keys — it can only *use* the one it has been given. |
+| Deploying principal | `Key Vault Crypto Officer` | Manage cryptographic operations on keys in the vault, including key creation and rotation. |
+| Storage account's managed identity | `Key Vault Crypto Service Encryption User` | Perform the cryptographic wrap and unwrap operations required for customer-managed key encryption. |
 
-**Propagation note:** RBAC role assignments replicate asynchronously and more slowly than access policies. Key creation must declare `depends_on` the role assignment, or Terraform races the authorization plane and fails with a 403. This is eventual consistency in Azure's control plane, and it must be designed for.
+**Scope consideration:** These assignments are scoped to the vault, not to an individual key. The Storage identity is granted the cryptographic permissions defined by its role at that vault scope; the configuration does not implement a separate key-level role assignment.
+
+**Propagation consideration:** Azure RBAC role assignments are subject to asynchronous propagation. The Terraform configuration uses `depends_on` to ensure the deploying principal's role assignment is created before the encryption key resource. This establishes deployment ordering, although it does not guarantee that RBAC propagation has completed before the subsequent operation.
 
 ### Customer-Managed Encryption
 * **Azure Key Vault (Premium / HSM)** with purge protection and soft-delete.
