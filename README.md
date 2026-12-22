@@ -1,9 +1,11 @@
-# Modular Azure Baseline: Hardened Identity-First Landing Zone
+# Hardened Identity-First Azure Baseline — Terraform PoC
 
 ## Project Overview
 A Technical Proof of Concept for a secure, automated Azure baseline, built with Infrastructure-as-Code. Moving beyond manual "Click-Ops," it orchestrates core platform components with a focus on identity-first authentication and Zero-Trust network principles.
 
-The design is **statically verified** — every resource passes Checkov security analysis (30/30, zero failures) before any deployment. This is a *validated design*, hardened by default and built to be deployed repeatedly with strict configuration consistency.
+The Terraform configuration has been assessed using Checkov static security analysis, with the repository recording 30/30 checks passing and zero failures. This provides evidence of configuration-level security checks, not proof of successful deployment or runtime behaviour.
+
+The project is a technical proof of concept exploring identity-based authentication, access control, encryption and network security in Azure.
 
 ---
 
