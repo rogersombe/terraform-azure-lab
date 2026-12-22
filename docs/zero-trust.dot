@@ -118,7 +118,4 @@ digraph ZeroTrust {
         fontcolor="#8b949e"
         color="#30363d"
     ]
-
-    { rank=same; KV; Storage }
-    { rank=same; PE_KV; PE_Storage }
 }
