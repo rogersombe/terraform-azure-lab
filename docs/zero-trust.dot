@@ -1,4 +1,3 @@
-```dot
 digraph ZeroTrust {
     graph [
         label="NETWORK SECURITY — CONFIGURED BOUNDARIES AND ACCESS PATHS\nDerived from current Terraform configuration"
@@ -123,4 +122,3 @@ digraph ZeroTrust {
     { rank=same; KV; Storage }
     { rank=same; PE_KV; PE_Storage }
 }
-```
