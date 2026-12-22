@@ -1,6 +1,6 @@
-digraph ZeroTrust {
+digraph Infrastructure {
     graph [
-        label="NETWORK SECURITY — CONFIGURED BOUNDARIES AND ACCESS PATHS\nDerived from current Terraform configuration"
+        label="AZURE INFRASTRUCTURE — RESOURCES, IDENTITY AND SECURITY RELATIONSHIPS\nDerived from current Terraform configuration"
         labelloc=t
         fontname="Helvetica"
         fontsize=14
@@ -9,116 +9,166 @@ digraph ZeroTrust {
         pad=1.0
         nodesep=0.8
         ranksep=1.0
-        rankdir=LR
+        rankdir=TB
+        splines=polyline
     ]
 
     node [fontname="Helvetica" fontsize=10 style="filled,rounded" shape=box margin="0.2,0.12"]
     edge [fontname="Helvetica" fontsize=9]
 
-    Internet [
-        label="External Network\nPublic Internet"
-        shape=triangle
-        fillcolor="#3d1a1a" fontcolor="#f85149" color="#f85149"
+    Subscription [
+        label="Azure Subscription"
+        shape=cylinder
+        fillcolor="#161b22" fontcolor="#f0f6fc" color="#58a6ff"
     ]
 
-    Workstation [
-        label="Deploying Workstation\nTerraform / Azure CLI"
-        fillcolor="#9e6a03" fontcolor="white" color="#d29922"
-    ]
-
-    KVFirewall [
-        label="Key Vault Public Endpoint\nPublic access enabled\nDefault-deny firewall\nDeploying IP allowlisted\nAzureServices bypass configured"
-        fillcolor="#6e40c9" fontcolor="white" color="#8957e5"
-    ]
-
-    KV [
-        label="Azure Key Vault\nPremium SKU\nRBAC enabled"
-        fillcolor="#553098" fontcolor="#d2a8ff" color="#8957e5"
+    RG [
+        label="Resource Group\nrg-hardened-lab\nLocation: UK South"
+        fillcolor="#0d419d" fontcolor="white" color="#388bfd"
     ]
 
     Storage [
-        label="Azure Storage Account\nPublic network access disabled\nShared Key access disabled"
+        label="Azure Storage Account\nrogstlab001\nSystem-Assigned Managed Identity\nGRS Replication\nHTTPS Only | TLS 1.2 minimum\nPublic Network Access: Disabled\nShared Key Access: Disabled\nBlob Versioning: Enabled\nRetention: 7 days\nQueue Logging: Enabled"
         fillcolor="#1f6feb" fontcolor="white" color="#79c0ff"
     ]
 
-    subgraph cluster_vnet {
-        label="Virtual Network: rogers-vnet (10.0.0.0/16)"
-        style=filled
-        fillcolor="#0d1b2a"
-        color="#1f6feb"
-        fontcolor="#79c0ff"
-        fontsize=11
-
-        subgraph cluster_subnet {
-            label="Subnet: snet-endpoints (10.0.3.0/24)"
-            style=filled
-            fillcolor="#0d2137"
-            color="#388bfd"
-            fontcolor="#79c0ff"
-            fontsize=10
-
-            NSG [
-                label="Network Security Group\ndb-security-group\nInbound: TCP, any port\nSource: 10.0.0.0/16"
-                fillcolor="#9e6a03" fontcolor="white" color="#d29922"
-            ]
-
-            PE_KV [
-                label="Key Vault Private Endpoint\npe-keyvault\nPrivate IP provisioned"
-                fillcolor="#1a7f37" fontcolor="white" color="#3fb950"
-                shape=diamond
-            ]
-
-            PE_Storage [
-                label="Storage Blob Private Endpoint\npe-storage\nPrivate IP provisioned"
-                fillcolor="#1a7f37" fontcolor="white" color="#3fb950"
-                shape=diamond
-            ]
-        }
-    }
-
-    Internet -> Workstation [
-        label="deployment originates here"
-        color="#d29922" fontcolor="#d29922"
+    MI [
+        label="System-Assigned\nManaged Identity\nStorage Account Principal"
+        fillcolor="#264f78" fontcolor="#cae8ff" color="#58a6ff"
+        style="filled,rounded,dashed"
     ]
 
-    Workstation -> KVFirewall [
-        label="public endpoint\npermitted by IP allowlist"
-        color="#d29922" fontcolor="#d29922"
+    VNET [
+        label="Virtual Network\nrogers-vnet\n10.0.0.0/16"
+        fillcolor="#0a3069" fontcolor="#79c0ff" color="#1f6feb"
     ]
 
-    KVFirewall -> KV [
-        label="Key Vault data-plane access"
-        color="#8957e5" fontcolor="#d2a8ff"
+    Subnet [
+        label="Subnet\nsnet-endpoints\n10.0.3.0/24"
+        fillcolor="#0a3069" fontcolor="#79c0ff" color="#388bfd"
     ]
 
-    PE_KV -> KV [
-        label="private endpoint provisioned"
-        color="#3fb950" fontcolor="#56d364"
+    NSG [
+        label="Network Security Group\ndb-security-group\nInbound: TCP\nSource: 10.0.0.0/16\nDestination: Any Port"
+        fillcolor="#9e6a03" fontcolor="white" color="#d29922"
     ]
 
-    PE_Storage -> Storage [
-        label="private endpoint provisioned"
-        color="#3fb950" fontcolor="#56d364"
+    KV [
+        label="Azure Key Vault\nrog-lab-vault-001\nPremium SKU\nRBAC Authorisation Enabled\nPurge Protection: Enabled\nSoft Delete: 7 Days\nPublic Network Access: Enabled\nDefault-Deny Firewall\nAzureServices Bypass Configured"
+        fillcolor="#6e40c9" fontcolor="white" color="#8957e5"
     ]
 
-    NSG -> PE_KV [
-        label="subnet association\n(enforcement not assumed)"
-        style=dashed color="#d29922" fontcolor="#d29922"
+    CryptoOfficer [
+        label="Deploying Principal\nKey Vault Crypto Officer\nRBAC Assignment\nScope: Key Vault"
+        fillcolor="#9e6a03" fontcolor="white" color="#d29922"
     ]
 
-    NSG -> PE_Storage [
-        label="subnet association\n(enforcement not assumed)"
-        style=dashed color="#d29922" fontcolor="#d29922"
+    CryptoUser [
+        label="Storage Managed Identity\nKey Vault Crypto Service\nEncryption User\nRBAC Assignment\nScope: Key Vault"
+        fillcolor="#264f78" fontcolor="#cae8ff" color="#58a6ff"
+    ]
+
+    KVKey [
+        label="Key Vault Key\nstorage-encryption-key\nRSA-HSM | 2048-bit\nConfigured Expiry: 2027-12-30"
+        fillcolor="#553098" fontcolor="#d2a8ff" color="#8957e5"
+    ]
+
+    PE_KV [
+        label="Key Vault Private Endpoint\npe-keyvault\nSubresource: vault"
+        fillcolor="#1a7f37" fontcolor="white" color="#3fb950"
+        shape=diamond
+    ]
+
+    PE_Storage [
+        label="Storage Private Endpoint\npe-storage\nSubresource: blob"
+        fillcolor="#1a7f37" fontcolor="white" color="#3fb950"
+        shape=diamond
+    ]
+
+    CMK [
+        label="Customer-Managed Key Binding\nstorage_cmk\nStorage Account ↔ Key Vault Key"
+        fillcolor="#b62324" fontcolor="white" color="#f85149"
+        shape=ellipse
     ]
 
     Limitations [
-        label="Configuration limitations:\n• Private DNS zones and VNet links not configured here.\n• End-to-end connectivity not demonstrated.\n• Private endpoint NSG enforcement requires separate validation.\n• AzureServices bypass is configured; its use by the CMK path is not established here."
+        label="Configuration boundaries:\n• Private DNS zones and VNet links are not configured here.\n• End-to-end network connectivity is not demonstrated.\n• NSG enforcement on private endpoint traffic requires separate validation.\n• Key Vault public access remains enabled behind its firewall."
         shape=note
         fillcolor="#161b22"
         fontcolor="#8b949e"
         color="#30363d"
     ]
 
-    { rank=same; KV; Storage }
+    Subscription -> RG [label="contains" color="#58a6ff"]
+
+    RG -> Storage [label="contains" color="#1f6feb"]
+    RG -> VNET [label="contains" color="#1f6feb"]
+    RG -> KV [label="contains" color="#1f6feb"]
+    RG -> NSG [label="contains" color="#1f6feb"]
+
+    VNET -> Subnet [label="contains" color="#1f6feb"]
+
+    Subnet -> PE_KV [label="hosts" color="#3fb950"]
+    Subnet -> PE_Storage [label="hosts" color="#3fb950"]
+
+    NSG -> Subnet [
+        label="associated"
+        style=dashed
+        color="#d29922"
+    ]
+
+    Storage -> MI [
+        label="has identity"
+        style=dashed
+        color="#58a6ff"
+    ]
+
+    MI -> CryptoUser [
+        label="principal assigned"
+        style=dashed
+        color="#58a6ff"
+    ]
+
+    CryptoUser -> KV [
+        label="vault-scoped role"
+        style=dashed
+        color="#58a6ff"
+    ]
+
+    CryptoOfficer -> KV [
+        label="vault-scoped role"
+        style=dashed
+        color="#d29922"
+    ]
+
+    KV -> KVKey [
+        label="contains key"
+        color="#8957e5"
+    ]
+
+    KVKey -> CMK [
+        label="key reference"
+        color="#f85149"
+    ]
+
+    CMK -> Storage [
+        label="CMK configured"
+        color="#f85149"
+    ]
+
+    PE_KV -> KV [
+        label="private endpoint provisioned"
+        style=dashed
+        color="#3fb950"
+    ]
+
+    PE_Storage -> Storage [
+        label="private endpoint provisioned"
+        style=dashed
+        color="#3fb950"
+    ]
+
+    { rank=same; Storage; VNET; KV }
+    { rank=same; CryptoOfficer; CryptoUser }
     { rank=same; PE_KV; PE_Storage }
 }
