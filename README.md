@@ -66,10 +66,11 @@ Diagrams are derived from Terraform source and verified against `main.tf`. Re-re
 
 ## What This Deploys (verified)
 
-### Identity-First Authentication
-* **System-Assigned Managed Identity** on the storage account — no stored keys or passwords.
-* **Entra ID authentication enforced** (`storage_use_azuread = true`) — Azure AD identity, not shared keys.
-* **Shared Key authentication disabled** (`shared_access_key_enabled = false`) — eliminates leaked-connection-string risk.
+### Identity-Based Authentication
+
+* **System-Assigned Managed Identity** on the Storage account, providing an identity for accessing Azure services without storing application credentials.
+* **Microsoft Entra ID authentication** enabled for Azure Storage through the AzureRM provider (`storage_use_azuread = true`).
+* **Shared Key access disabled** (`shared_access_key_enabled = false`), removing account-key-based authentication to the Storage account.
 
 ### RBAC Authorization Plane
 Key Vault authorization is delegated to **Azure RBAC**, not legacy Key Vault access policies (`rbac_authorization_enabled = true`).
