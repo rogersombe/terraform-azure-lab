@@ -87,7 +87,7 @@ The Terraform configuration defines two role assignments, both scoped to the Key
 
 **Scope consideration:** These assignments are scoped to the vault, not to an individual key. The Storage identity is granted the cryptographic permissions defined by its role at that vault scope; the configuration does not implement a separate key-level role assignment.
 
-**Propagation consideration:** Azure RBAC role assignments are subject to asynchronous propagation. The Terraform configuration uses `depends_on` to ensure the deploying principal's role assignment is created before the encryption key resource. This establishes deployment ordering, although it does not guarantee that RBAC propagation has completed before the subsequent operation.
+**Propagation consideration:** Azure RBAC role assignments are subject to asynchronous propagation. The Terraform configuration uses `depends_on` to ensure the deploying principal's role assignment is created before the   encryption key resource. This establishes deployment ordering, although it does not guarantee that RBAC propagation has completed before the subsequent operation.
 
 ### Customer-Managed Encryption
 
