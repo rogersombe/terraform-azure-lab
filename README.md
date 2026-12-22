@@ -95,17 +95,22 @@ The Terraform configuration defines two role assignments, both scoped to the Key
 * **RSA-HSM encryption key** with a configured expiry date, used as the customer-managed key (CMK) for Azure Storage encryption.
 * The Storage account's system-assigned managed identity is assigned the `Key Vault Crypto Service Encryption User` role at Key Vault scope, enabling the cryptographic operations required for CMK integration.
 
-### Zero-Trust Networking — and where the boundary actually sits
-* **Storage account:** public network access fully disabled. Data plane reachable only via **Private Endpoint** (`10.0.3.x`).
-* **Key Vault:** **default-deny firewall** (`default_action = "Deny"`), with exactly one permitted IP — the deploying workstation.
-* **Private Endpoints** for both vault and storage. The storage → vault key-unwrap path never traverses the public internet.
-* **Network Security Group** with internal-only inbound rules, associated to the endpoints subnet.
+### Network Security — Boundaries and Limitations
 
-#### Design note — two routes to the vault's data plane
+The Terraform configuration establishes different network controls for Storage and Key Vault. They should not be described as having identical private-only access models.
 
-An earlier iteration set `public_network_access_enabled = false` on the vault *and* declared an IP allowlist. That deployment failed:
+* **Storage account:** public network access is disabled (`public_network_access_enabled = false`). A private endpoint is provisioned for the Blob service.
+* **Key Vault:** public network access is enabled, with a default-deny firewall, the deploying workstation's IP allowlisted, and the `AzureServices` bypass configured.
+* **Private endpoints:** endpoints are provisioned for Key Vault and the Storage Blob service in the `10.0.3.0/24` subnet.
+* **Network Security Group:** associated with the endpoints subnet. Its inbound rule permits TCP traffic from the entire VNet address range (`10.0.0.0/16`) to any destination port. This is an internal-source restriction, not a narrowly scoped service-level rule.
 
-```
+**Important limitation:** The repository does not configure private DNS zones or VNet links for these private endpoints. Their creation therefore does not, by itself, demonstrate that private DNS resolution or end-to-end connectivity is working. The NSG association is also not proof that its rules are enforced on private endpoint traffic; private endpoint network policies must be considered separately.
+
+#### Design note — Key Vault access routes
+
+An earlier deployment iteration set `public_network_access_enabled = false` on Key Vault while also declaring an IP allowlist. The recorded deployment attempt failed with:
+
+```text
 Error: checking for presence of existing Key "storage-encryption-key"
 StatusCode=403 Code="Forbidden"
 Message="Public network access is disabled and request is not from a trusted
@@ -113,21 +118,18 @@ service nor via an approved private link."
 InnerError={"code":"ForbiddenByConnection"}
 ```
 
-The cause is non-obvious and worth stating plainly: **`public_network_access_enabled = false` overrides `network_acls` entirely.** The IP allowlist is never evaluated. The vault had been isolated so completely that the deploying principal could not reach its own data plane to create a key.
+The practical lesson from this test is that disabling public network access prevents the workstation from using the public endpoint, regardless of the IP allowlist. The allowlist does not override that setting.
 
-That is not a bug. It is the vault correctly refusing to trust anything that did not arrive over private link. But it forces a decision, because the two callers need different routes to the same data plane:
+The current configuration takes a different approach:
 
-| Route | Actor | Path | Posture |
-|---|---|---|---|
-| **Workstation route** (data plane) | Terraform, deploying: creates and rotates the key | Public endpoint, default-deny firewall, single IP | Permitted by explicit allowlist |
-| **Private route** (data plane) | Storage account, unwrapping the CMK | Private Endpoint | Never touches the internet |
+| Route | Actor | Configured access |
+|---|---|---|
+| Workstation | Terraform deploying principal | Public Key Vault endpoint, default-deny firewall and explicit IP allowlist |
+| Private endpoint | Provisioned for Key Vault access | Private endpoint in the VNet |
 
-Both routes are data plane: the firewall governs access to what is *inside* the vault (keys, secrets, certificates). It does not govern the control plane (creating or changing the vault resource itself), which is controlled by Azure RBAC.
+The Storage account's managed identity is assigned the Key Vault cryptographic role for customer-managed key operations. However, the Terraform configuration alone does not prove the complete runtime network path used for those operations.
 
-The posture chosen here lets the deploying workstation in by IP for key creation and rotation, while the storage account's own key use stays on the private route. Checkov concurs that this is a locked-down vault: `CKV_AZURE_189` (*"Ensure that Azure Key Vault disables public network access"*) **passes**, because a default-deny firewall with a single allowlisted IP is not an open endpoint.
-
-The production-correct alternative is a **VNet-integrated build agent**, which removes the allowlist — and the dynamic-IP dependency — entirely. See Roadmap.
-
+**Production consideration:** A VNet-integrated build agent would allow deployment from within the network boundary, removing the dependency on a workstation's changing public IP. Private DNS configuration and network-policy behaviour should also be validated as part of a production-ready design.
 ### Verified by Static Analysis
 * **30/30 Checkov security checks passing, zero failures** — covering encryption, network isolation, TLS, key management, shared-key suppression, private endpoints, and identity. Re-runnable with `checkov -d .`
 
