@@ -11,42 +11,39 @@ The project is a technical proof of concept exploring identity-based authenticat
 
 ## System Architecture
 
-Identity proves who it is → trust grants one specific permission → encryption follows from that trust → and everything sits behind a private network boundary.
+The proof of concept combines workload identity, Azure RBAC, customer-managed encryption and network access controls. The diagram represents the configured architecture; it does not imply that private DNS or end-to-end connectivity has been validated.
 
 ```mermaid
 flowchart TD
-    subgraph IDENTITY["IDENTITY - who am I?"]
-        SA_ID["Storage Account<br/>System-Assigned Identity<br/>no keys, no passwords"]
+    subgraph IDENTITY["IDENTITY"]
+        SA_ID["Storage Account<br/>System-Assigned Managed Identity"]
     end
 
-    subgraph TRUST["TRUST - what am I allowed to do?"]
-        KV["Key Vault Premium<br/>RBAC authorization plane<br/>grants the identity ONE role on ONE key"]
+    subgraph TRUST["AUTHORISATION"]
+        KV["Azure Key Vault<br/>RBAC enabled"]
+        ROLE["Key Vault Crypto Service<br/>Encryption User<br/>Vault-scoped assignment"]
     end
 
-    subgraph ENCRYPT["ENCRYPTION - proven by trust"]
-        STORAGE["Storage Account<br/>encrypted with customer-managed key<br/>shared keys disabled"]
+    subgraph ENCRYPT["ENCRYPTION"]
+        STORAGE["Azure Storage<br/>Customer-Managed Key<br/>Shared Key disabled"]
+        KEY["RSA-HSM key<br/>Key Vault Premium"]
     end
 
-    subgraph BOUNDARY["NETWORK BOUNDARY - private only"]
-        PE["Private Endpoints<br/>Key Vault + Storage<br/>no public internet path"]
+    subgraph NETWORK["NETWORK ACCESS"]
+        SPE["Storage Private Endpoint<br/>Blob service"]
+        KPE["Key Vault Private Endpoint"]
+        FW["Key Vault public endpoint<br/>Default-deny firewall<br/>Deploying IP allowlisted"]
     end
 
-    SA_ID -->|"authenticates as itself"| KV
-    KV -->|"unwraps the encryption key for"| STORAGE
-    STORAGE -.->|"reachable only via"| PE
-    KV -.->|"reachable only via"| PE
-
-    classDef identity fill:#0b3d91,stroke:#0a2540,color:#fff
-    classDef trust fill:#1b6ec2,stroke:#0a2540,color:#fff
-    classDef encrypt fill:#107c10,stroke:#0a2540,color:#fff
-    classDef boundary fill:#2d2d2d,stroke:#555,color:#fff
-    class SA_ID identity
-    class KV trust
-    class STORAGE encrypt
-    class PE boundary
+    SA_ID --> ROLE
+    ROLE --> KEY
+    KEY --> STORAGE
+    SA_ID --> STORAGE
+    STORAGE --> SPE
+    KV --> KPE
+    KV --> FW
 ```
 
----
 
 ## Architecture Diagrams (Graphviz)
 
