@@ -1,6 +1,7 @@
+```dot
 digraph ZeroTrust {
     graph [
-        label="ZERO TRUST NETWORK FLOW — Private-Only Access, No Public Internet Path\nDerived from Terraform | terraform-azure-lab | Checkov 31/31 Clean"
+        label="NETWORK SECURITY — CONFIGURED BOUNDARIES AND ACCESS PATHS\nDerived from current Terraform configuration"
         labelloc=t
         fontname="Helvetica"
         fontsize=14
@@ -8,45 +9,39 @@ digraph ZeroTrust {
         bgcolor="#0d1117"
         pad=1.0
         nodesep=0.8
-        ranksep=1.2
+        ranksep=1.0
         rankdir=LR
     ]
 
     node [fontname="Helvetica" fontsize=10 style="filled,rounded" shape=box margin="0.2,0.12"]
     edge [fontname="Helvetica" fontsize=9]
 
-    // ── Public zone (outside VNet) ────────────────────────────────
     Internet [
-        label="Internet\n(Public)"
+        label="External Network\nPublic Internet"
         shape=triangle
         fillcolor="#3d1a1a" fontcolor="#f85149" color="#f85149"
     ]
 
-    Block [
-        label="✗  PUBLIC ACCESS DISABLED\n─────────────────────────────\npublic_network_access_enabled = false\n(Storage Account + Key Vault)\nnetwork_acls default_action = Deny\n(Key Vault)"
-        shape=octagon
-        fillcolor="#3d1a1a" fontcolor="#f85149" color="#f85149"
+    Workstation [
+        label="Deploying Workstation\nTerraform / Azure CLI"
+        fillcolor="#9e6a03" fontcolor="white" color="#d29922"
     ]
 
-    // ── Target resources (outside VNet, behind private endpoints) ─
-    KV [
-        label="Key Vault (Premium)\nrog-lab-vault-001\n─────────────────\nNo public endpoint\nnetwork_acls: Deny by default\nAzureServices bypass: ON"
+    KVFirewall [
+        label="Key Vault Public Endpoint\nPublic access enabled\nDefault-deny firewall\nDeploying IP allowlisted\nAzureServices bypass configured"
         fillcolor="#6e40c9" fontcolor="white" color="#8957e5"
     ]
 
+    KV [
+        label="Azure Key Vault\nPremium SKU\nRBAC enabled"
+        fillcolor="#553098" fontcolor="#d2a8ff" color="#8957e5"
+    ]
+
     Storage [
-        label="Storage Account\nrogstlab001\n─────────────────\nNo public endpoint\nShared Keys: DISABLED\nEntra ID auth only"
+        label="Azure Storage Account\nPublic network access disabled\nShared Key access disabled"
         fillcolor="#1f6feb" fontcolor="white" color="#79c0ff"
     ]
 
-    // ── AzureServices trusted path note ──────────────────────────
-    AzureBypass [
-        label="AzureServices Trusted Path\n─────────────────────────────\nnetwork_acls bypass = AzureServices\nUsed ONLY for CMK key unwrap:\nStorage identity → Key Vault\nNot a public internet path."
-        fillcolor="#264f78" fontcolor="#cae8ff" color="#58a6ff"
-        style="filled,rounded,dashed"
-    ]
-
-    // ── VNet boundary ─────────────────────────────────────────────
     subgraph cluster_vnet {
         label="Virtual Network: rogers-vnet (10.0.0.0/16)"
         style=filled
@@ -64,45 +59,68 @@ digraph ZeroTrust {
             fontsize=10
 
             NSG [
-                label="NSG\ndb-security-group\n──────────────────\nAllowInternal (Inbound)\nSource: 10.0.0.0/16 ONLY\nProtocol: TCP | Any Port\nAll external traffic: DENIED"
+                label="Network Security Group\ndb-security-group\nInbound: TCP, any port\nSource: 10.0.0.0/16"
                 fillcolor="#9e6a03" fontcolor="white" color="#d29922"
             ]
 
             PE_KV [
-                label="Private Endpoint\npe-keyvault\n(vault subresource)\nPrivate IP in subnet"
+                label="Key Vault Private Endpoint\npe-keyvault\nPrivate IP provisioned"
                 fillcolor="#1a7f37" fontcolor="white" color="#3fb950"
                 shape=diamond
             ]
 
             PE_Storage [
-                label="Private Endpoint\npe-storage\n(blob subresource)\nPrivate IP in subnet"
+                label="Storage Blob Private Endpoint\npe-storage\nPrivate IP provisioned"
                 fillcolor="#1a7f37" fontcolor="white" color="#3fb950"
                 shape=diamond
             ]
-
-            // NSG governs the endpoints
-            NSG -> PE_KV      [label="governs inbound" color="#d29922" fontcolor="#d29922"]
-            NSG -> PE_Storage [label="governs inbound" color="#d29922" fontcolor="#d29922"]
         }
     }
 
-    // ── Blocked public paths ──────────────────────────────────────
-    Internet -> Block     [label="attempt public access"
-                           color="#f85149" fontcolor="#f85149" style=bold]
-    Block -> KV           [label="DENIED" style=dashed
-                           color="#f85149" fontcolor="#f85149" arrowhead=none]
-    Block -> Storage      [label="DENIED" style=dashed
-                           color="#f85149" fontcolor="#f85149" arrowhead=none]
+    Internet -> Workstation [
+        label="deployment originates here"
+        color="#d29922" fontcolor="#d29922"
+    ]
 
-    // ── Allowed private paths ─────────────────────────────────────
-    PE_KV -> KV           [label="private link\n(allowed — no public internet)"
-                           color="#3fb950" fontcolor="#56d364"]
-    PE_Storage -> Storage [label="private link\n(allowed — no public internet)"
-                           color="#3fb950" fontcolor="#56d364"]
+    Workstation -> KVFirewall [
+        label="public endpoint\npermitted by IP allowlist"
+        color="#d29922" fontcolor="#d29922"
+    ]
 
-    // ── CMK AzureServices bypass (not public) ────────────────────
-    Storage -> AzureBypass [label="CMK: unwrap key request"
-                             style=dashed color="#58a6ff" fontcolor="#79c0ff"]
-    AzureBypass -> KV      [label="AzureServices bypass\n(trusted, internal — not public)"
-                             style=dashed color="#58a6ff" fontcolor="#79c0ff"]
+    KVFirewall -> KV [
+        label="Key Vault data-plane access"
+        color="#8957e5" fontcolor="#d2a8ff"
+    ]
+
+    PE_KV -> KV [
+        label="private endpoint provisioned"
+        color="#3fb950" fontcolor="#56d364"
+    ]
+
+    PE_Storage -> Storage [
+        label="private endpoint provisioned"
+        color="#3fb950" fontcolor="#56d364"
+    ]
+
+    NSG -> PE_KV [
+        label="subnet association\n(enforcement not assumed)"
+        style=dashed color="#d29922" fontcolor="#d29922"
+    ]
+
+    NSG -> PE_Storage [
+        label="subnet association\n(enforcement not assumed)"
+        style=dashed color="#d29922" fontcolor="#d29922"
+    ]
+
+    Limitations [
+        label="Configuration limitations:\n• Private DNS zones and VNet links not configured here.\n• End-to-end connectivity not demonstrated.\n• Private endpoint NSG enforcement requires separate validation.\n• AzureServices bypass is configured; its use by the CMK path is not established here."
+        shape=note
+        fillcolor="#161b22"
+        fontcolor="#8b949e"
+        color="#30363d"
+    ]
+
+    { rank=same; KV; Storage }
+    { rank=same; PE_KV; PE_Storage }
 }
+```
